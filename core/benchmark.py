@@ -34,6 +34,9 @@ class BenchmarkEngine:
             time.sleep(3)
             meminfo_out = self.adb.shell("dumpsys meminfo", timeout=45)
             ram, top_procs = self._parse_meminfo(meminfo_out)
+        if ram.total_kb == 0:
+            # dumpsys meminfo can time out on slow/busy watches; fall back to /proc/meminfo
+            ram = self._parse_proc_meminfo(self.adb.shell("cat /proc/meminfo"))
 
         # 3. Storage (df -k /data)
         df_out = self.adb.shell("df -k /data")
@@ -81,6 +84,24 @@ class BenchmarkEngine:
             top_processes=top_procs,
             enabled_packages_count=len(enabled),
             disabled_packages_count=len(disabled)
+        )
+
+    def _parse_proc_meminfo(self, out: str) -> RamStats:
+        vals = {}
+        for line in out.splitlines():
+            m = re.match(r'(\w+):\s+(\d+)\s*kB', line.strip())
+            if m:
+                vals[m.group(1)] = int(m.group(2))
+        total = vals.get("MemTotal", 0)
+        avail = vals.get("MemAvailable", vals.get("MemFree", 0))
+        swap_total = vals.get("SwapTotal", 0)
+        return RamStats(
+            total_kb=total,
+            used_kb=max(total - avail, 0),
+            free_kb=avail,
+            cached_kb=vals.get("Cached", 0),
+            zram_used_kb=max(swap_total - vals.get("SwapFree", 0), 0),
+            zram_total_kb=swap_total
         )
 
     def _parse_meminfo(self, out: str) -> Tuple[RamStats, List[Dict[str, Any]]]:
