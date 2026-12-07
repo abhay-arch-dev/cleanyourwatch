@@ -5,3 +5,4 @@ backups/*.json
 snapshots/*.json
 packages/installed_raw.json
 screenshots/*.png
+backups/

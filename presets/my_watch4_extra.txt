@@ -1,0 +1,3 @@
+com.google.android.apps.maps
+com.google.android.apps.messaging
+com.samsung.android.app.reminder
